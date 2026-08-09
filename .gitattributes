@@ -1,0 +1,4 @@
+# Basic Git Attributes
+
+text=auto
+*.py     text diff=python

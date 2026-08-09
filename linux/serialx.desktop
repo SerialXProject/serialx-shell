@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SerialX Shell
+Comment=Interfaccia di controllo SerialX per Arduino
+Exec=serialx-shell -f %f
+MimeType=application/x-serialx;
+Terminal=true
+Categories=Development;Engineering;

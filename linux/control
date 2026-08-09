@@ -1,0 +1,8 @@
+Package: serialx-shell
+Version: 1.0.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: PredestinatoNew <predestinatonew@gmail.com>
+Depends: python3, python3-serial
+Description: Official SerialX Shell with integrated live SerialX_JIT interpreter.

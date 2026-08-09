@@ -1,0 +1,166 @@
+name: Release Python Package
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write # Obbligatorio su GitHub per creare le release
+
+jobs:
+  # ------------------------------------------------------------
+  # JOB 1: PACCHETTI NATIVI PER LINUX (DEBIAN & ARCH)
+  # ------------------------------------------------------------
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Gestisce il fallback se il workflow viene lanciato a mano senza tag
+      - name: Extract version
+        id: get_version
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            CLEAN_VER=$(echo "${{ github.ref_name }}" | sed 's/^v//')
+          else
+            CLEAN_VER="0.0.0-snapshot"
+          fi
+          echo "VERSION=$CLEAN_VER" >> $GITHUB_OUTPUT
+          echo "Compilazione versione: $CLEAN_VER"
+
+      - name: Build Packages (Debian & Arch)
+        run: |
+          mkdir -p dist
+          CLEAN_VER="${{ steps.get_version.outputs.VERSION }}"
+          
+          # ==========================================================
+          # 1. COSTRUZIONE PACCHETTO DEBIAN (.deb)
+          # ==========================================================
+          mkdir -p debian-structure/DEBIAN
+          mkdir -p debian-structure/usr/bin
+          mkdir -p debian-structure/usr/share/applications
+          mkdir -p debian-structure/usr/share/mime/packages
+          
+          cp linux/control debian-structure/DEBIAN/
+          sed -i "s/Version: 1.0.0/Version: $CLEAN_VER/" debian-structure/DEBIAN/control
+          echo "" >> debian-structure/DEBIAN/control
+          
+          cp linux/serialx.xml debian-structure/usr/share/mime/packages/
+          cp linux/serialx.desktop debian-structure/usr/share/applications/
+          cp src/main.py debian-structure/usr/bin/serialx-shell
+          chmod +x debian-structure/usr/bin/serialx-shell
+          
+          dpkg-deb --build debian-structure dist/serialx-shell_${CLEAN_VER}_amd64.deb
+          
+          # ==========================================================
+          # 2. COSTRUZIONE PACCHETTO ARCH LINUX (.pkg.tar.zst)
+          # ==========================================================
+          mkdir -p arch-structure/usr/bin
+          mkdir -p arch-structure/usr/share/applications
+          mkdir -p arch-structure/usr/share/mime/packages
+          
+          cp linux/serialx.xml arch-structure/usr/share/mime/packages/
+          cp linux/serialx.desktop arch-structure/usr/share/applications/
+          cp src/main.py arch-structure/usr/bin/serialx-shell
+          chmod +x arch-structure/usr/bin/serialx-shell
+          
+          cat << EOF > arch-structure/.PKGINFO
+          pkgname = serialx-shell
+          pkgver = $CLEAN_VER
+          pkgrel = 1
+          pkgdesc = Official SerialX Shell with integrated live SerialX_JIT interpreter.
+          url = https://github.com/${{ github.repository }}
+          arch = any
+          license = MIT
+          depend = python
+          depend = python-pyserial
+          EOF
+          
+          cd arch-structure
+          tar --zstd -cf ../dist/serialx-shell-${CLEAN_VER}-1-any.pkg.tar.zst .PKGINFO usr/
+          cd ..
+
+      - name: Upload Linux Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-artifacts
+          path: dist/*
+
+  # ------------------------------------------------------------
+  # JOB 2: COMPILAZIONE PER WINDOWS
+  # ------------------------------------------------------------
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies for PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyinstaller pyserial
+
+      # Scarica l'asset dal repo privato usando il token che hai appena salvato
+      - name: Download pySerialX Wheel from Private Release
+        uses: dsaltares/fetch-gh-release-asset@master
+        with:
+          repo: 'SerialXProject/pySerialX'
+          version: 'tags/v1.6'
+          file: 'pyserialx-1.0.6-py3-none-any.whl'
+          target: 'pyserialx-1.0.6-py3-none-any.whl'
+          token: ${{ secrets.DEPENDENCY_TOKEN }}
+      
+      # Installa il file scaricato localmente (senza dipendere da URL HTTP)
+      - name: Install local pySerialX Wheel
+        run: |
+          pip install ./pyserialx-1.0.6-py3-none-any.whl
+          
+      - name: Build EXE with PyInstaller
+        run: |
+          pyinstaller --onefile --name=serialx_shell src/main.py
+
+      - name: Build Installer with Inno Setup
+        run: |
+          iscc installer.iss
+
+      - name: Upload Windows Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-artifacts
+          # Prende l'installer direttamente dalla cartella dedicata impostata nel file .iss
+          path: windows/SerialXShell_Setup.exe
+
+  # ------------------------------------------------------------
+  # JOB 3: CREAZIONE DELLA RELEASE UNICA SU GITHUB
+  # ------------------------------------------------------------
+  publish-release:
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    # Crea la release solo se siamo scatenati da un tag reale
+    if: startsWith(github.ref, 'refs/tags/')
+    steps:
+      - name: Download Linux Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-artifacts
+          path: release-dist
+
+      - name: Download Windows Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-artifacts
+          path: release-dist
+
+      - name: Create GitHub Release and Upload Assets
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release-dist/*
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
