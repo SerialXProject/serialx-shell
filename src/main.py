@@ -25,7 +25,12 @@ if file:
     try:
         with open(file, 'r') as f:
             print(f"File '{file}' loaded successfully.")
-        jit = True  # Enable JIT for .serialx file (exclude .serialx_jit files)
+
+        normalized_file = file.lower()
+        if normalized_file.endswith('.serialx') and not normalized_file.endswith('.serialx_jit'):
+            jit = True
+        elif normalized_file.endswith('.serialx_jit'):
+            jit = False
     except Exception as e:
         print(f"Error opening file '{file}': {e}")
         file = None
