@@ -1,5 +1,4 @@
-# Script PowerShell per avviare facilmente la console seriale
-# Compatibile con PowerShell 7+ (cross-platform)
+#!/usr/bin/env pwsh
 
 param(
     [string]$port,
@@ -7,18 +6,23 @@ param(
     [bool]$jit = $true
 )
 
-# Vai nella directory dello script
+# Imposta la directory di lavoro sulla cartella in cui risiede lo script
 Set-Location $PSScriptRoot
 
-# Controlla se l'ambiente virtuale esiste
-if (-not (Test-Path ".venv\Scripts\Activate.ps1")) {
-    Write-Host "Ambiente virtuale non trovato. Esegui prima: python -m venv .venv" -ForegroundColor Red
-    Read-Host "Premi Enter per continuare"
-    exit 1
+# Determina il percorso dell'eseguibile Python nell'ambiente virtuale
+$pythonBin = if ($IsWindows) {
+    Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
+} else {
+    Join-Path $PSScriptRoot ".venv/bin/python"
 }
 
-# Attiva l'ambiente virtuale
-& ".venv\Scripts\Activate.ps1"
+# Verifica se l'ambiente virtuale esiste
+if (-not (Test-Path $pythonBin)) {
+    Write-Host "Ambiente virtuale non trovato in: $pythonBin" -ForegroundColor Red
+    Write-Host "Esegui prima: python -m venv .venv" -ForegroundColor Yellow
+    Read-Host "Premi Enter per uscire..."
+    exit 1
+}
 
 # Costruzione sicura degli argomenti
 $argsList = @()
@@ -35,20 +39,23 @@ if ($baud) {
 
 if ($jit) {
     $argsList += "-jit"
-    $argsList += $jit
+    $argsList += ($jit ? "true" : "false")
 }
 
-# Debug (opzionale)
-Write-Host "Avvio con args:" $argsList
+# Determina il percorso dello script principale usando Join-Path
+$mainScript = Join-Path $PSScriptRoot "src" "main.py"
 
-# Avvia la console direttamente come modulo
+Write-Host "Avvio Python venv:" $pythonBin -ForegroundColor Cyan
+Write-Host "Argomenti:" ($argsList -join " ") -ForegroundColor Cyan
+
+# Avvio del processo mediante l'eseguibile Python dell'ambiente virtuale
 try {
-    python .\src\main.py @argsList
+    & $pythonBin $mainScript @argsList
 } catch {
     Write-Host "Errore nell'avvio della console: $_" -ForegroundColor Red
 }
 
-# Pausa per vedere eventuali errori (solo su Windows)
-if ($IsWindows -or $null -eq $IsWindows) {
-    Read-Host "Premi Enter per continuare"
+# Pausa finale solo se eseguito su ambiente Windows interattivo
+if ($IsWindows) {
+    Read-Host "Premi Enter per uscire..."
 }
