@@ -5,8 +5,8 @@ from pySerialX.version import __version__
 
 def get_args():
     parser = argparse.ArgumentParser(description="Console Arduino")
-    parser.add_argument("-port", type=str, help="Serial port (e.g., COM3 or /dev/ttyUSB0)")
-    parser.add_argument("-baud", type=int, default=None, help="Baud rate (default 9600)")
+    parser.add_argument("-port", type=str, help="Serial port (e.g., COM3 or /dev/ttyUSB0 or Net/Tcp)")
+    parser.add_argument("-baud", type=int, default=None, help="Baud rate (default 9600) or NET/TCP IP")
     parser.add_argument("-jit", type=bool, default=None, help="Use JIT compiler (default True)")
     parser.add_argument("-f", type=str, default=None, help="File to execute")
     return parser.parse_args()
