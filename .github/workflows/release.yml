@@ -1,9 +1,10 @@
-name: Release Python Package
+name: Release SerialX Shell
 
 on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write # Obbligatorio su GitHub per creare le release
@@ -16,9 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      # Gestisce il fallback se il workflow viene lanciato a mano senza tag
       - name: Extract version
         id: get_version
         run: |
@@ -34,42 +34,57 @@ jobs:
         run: |
           mkdir -p dist
           CLEAN_VER="${{ steps.get_version.outputs.VERSION }}"
-          
-          # ==========================================================
-          # 1. COSTRUZIONE PACCHETTO DEBIAN (.deb)
-          # ==========================================================
+          # Arch non accetta il trattino nella versione
+          ARCH_VER="${CLEAN_VER//-/_}"
+
+          # File comuni: app + pySerialX + script di avvio
+          mkdir -p common/usr/bin
+          mkdir -p common/usr/lib/serialx-shell
+          mkdir -p common/usr/share/applications
+          mkdir -p common/usr/share/mime/packages
+
+          cp linux/serialx.xml common/usr/share/mime/packages/
+          cp linux/serialx.desktop common/usr/share/applications/
+          cp src/main.py common/usr/lib/serialx-shell/
+
+          # Prende solo la riga di pySerialX (PyInstaller non va nei pacchetti)
+          grep -i '^pyserialx' requirements.txt > pyserialx.txt
+          python3 -m pip install --no-deps --no-compile \
+            --target common/usr/lib/serialx-shell -r pyserialx.txt
+
+          cat << 'EOF' > common/usr/bin/serialx-shell
+          #!/bin/sh
+          export PYTHONPATH="/usr/lib/serialx-shell${PYTHONPATH:+:$PYTHONPATH}"
+          exec python3 /usr/lib/serialx-shell/main.py "$@"
+          EOF
+          chmod +x common/usr/bin/serialx-shell
+
+          # ===== PACCHETTO DEBIAN (.deb) =====
           mkdir -p debian-structure/DEBIAN
-          mkdir -p debian-structure/usr/bin
-          mkdir -p debian-structure/usr/share/applications
-          mkdir -p debian-structure/usr/share/mime/packages
-          
-          cp linux/control debian-structure/DEBIAN/
-          sed -i "s/Version: 1.0.0/Version: $CLEAN_VER/" debian-structure/DEBIAN/control
-          echo "" >> debian-structure/DEBIAN/control
-          
-          cp linux/serialx.xml debian-structure/usr/share/mime/packages/
-          cp linux/serialx.desktop debian-structure/usr/share/applications/
-          cp src/main.py debian-structure/usr/bin/serialx-shell
-          chmod +x debian-structure/usr/bin/serialx-shell
-          
-          dpkg-deb --build debian-structure dist/serialx-shell_${CLEAN_VER}_amd64.deb
-          
-          # ==========================================================
-          # 2. COSTRUZIONE PACCHETTO ARCH LINUX (.pkg.tar.zst)
-          # ==========================================================
-          mkdir -p arch-structure/usr/bin
-          mkdir -p arch-structure/usr/share/applications
-          mkdir -p arch-structure/usr/share/mime/packages
-          
-          cp linux/serialx.xml arch-structure/usr/share/mime/packages/
-          cp linux/serialx.desktop arch-structure/usr/share/applications/
-          cp src/main.py arch-structure/usr/bin/serialx-shell
-          chmod +x arch-structure/usr/bin/serialx-shell
-          
+          cp -a common/usr debian-structure/
+
+          CONTROL=debian-structure/DEBIAN/control
+          cp linux/control "$CONTROL"
+          sed -i "s/^Version:.*/Version: $CLEAN_VER/" "$CONTROL"
+          sed -i 's/^Architecture:.*/Architecture: all/' "$CONTROL"
+          sed -i '/^[[:space:]]*$/d' "$CONTROL"
+          sed -i -e '$a\' "$CONTROL"
+          if grep -q '^Depends:' "$CONTROL"; then
+            sed -i 's/^Depends:.*/&, python3, python3-serial/' "$CONTROL"
+          else
+            echo "Depends: python3, python3-serial" >> "$CONTROL"
+          fi
+
+          dpkg-deb --root-owner-group --build debian-structure \
+            dist/serialx-shell-${CLEAN_VER}-linux-debian-all.deb
+
+          # ===== PACCHETTO ARCH LINUX (.pkg.tar.zst) =====
+          mkdir -p arch-structure
+          cp -a common/usr arch-structure/
+
           cat << EOF > arch-structure/.PKGINFO
           pkgname = serialx-shell
-          pkgver = $CLEAN_VER
-          pkgrel = 1
+          pkgver = $ARCH_VER-1
           pkgdesc = Official SerialX Shell with integrated live SerialX_JIT interpreter.
           url = https://github.com/${{ github.repository }}
           arch = any
@@ -77,13 +92,12 @@ jobs:
           depend = python
           depend = python-pyserial
           EOF
-          
-          cd arch-structure
-          tar --zstd -cf ../dist/serialx-shell-${CLEAN_VER}-1-any.pkg.tar.zst .PKGINFO usr/
-          cd ..
+
+          tar --zstd --owner=0 --group=0 -C arch-structure \
+            -cf dist/serialx-shell-${ARCH_VER}-linux-arch-any.pkg.tar.zst .PKGINFO usr
 
       - name: Upload Linux Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: linux-artifacts
           path: dist/*
@@ -95,71 +109,98 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python 3.14
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.14"
 
-      - name: Install dependencies for PyInstaller
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install pyinstaller pyserial
+          pip install -r requirements.txt
 
-      # Scarica l'asset dal repo privato usando il token che hai appena salvato
-      - name: Download pySerialX Wheel from Private Release
-        uses: dsaltares/fetch-gh-release-asset@master
-        with:
-          repo: 'SerialXProject/pySerialX'
-          version: 'tags/v1.6'
-          file: 'pyserialx-1.0.6-py3-none-any.whl'
-          target: 'pyserialx-1.0.6-py3-none-any.whl'
-          token: ${{ secrets.DEPENDENCY_TOKEN }}
-      
-      # Installa il file scaricato localmente (senza dipendere da URL HTTP)
-      - name: Install local pySerialX Wheel
-        run: |
-          pip install ./pyserialx-1.0.6-py3-none-any.whl
-          
       - name: Build EXE with PyInstaller
         run: |
           pyinstaller --onefile --name=serialx_shell src/main.py
 
       - name: Build Installer with Inno Setup
         run: |
-          iscc installer.iss
+          $ver = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME -replace '^v' } else { "0.0.0" }
+          iscc "/DMyAppVersion=$ver" installer.iss
 
       - name: Upload Windows Artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-artifacts
-          # Prende l'installer direttamente dalla cartella dedicata impostata nel file .iss
-          path: windows/SerialXShell_Setup.exe
+          path: windows/serialx-shell-*-setup.exe
 
   # ------------------------------------------------------------
-  # JOB 3: CREAZIONE DELLA RELEASE UNICA SU GITHUB
+  # JOB 3: COMPILAZIONE PER MACOS (APPLE SILICON & INTEL)
+  # ------------------------------------------------------------
+  build-macos:
+    strategy:
+      matrix:
+        include:
+          - runner: macos-latest
+            arch: apple-silicon
+          - runner: macos-15-intel
+            arch: intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build binary and PKG
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="0.0.0"
+          fi
+          pyinstaller --onefile --name=serialx-shell src/main.py
+          mkdir -p pkgroot/usr/local/bin dist-mac
+          cp dist/serialx-shell pkgroot/usr/local/bin/
+          pkgbuild --root pkgroot \
+            --identifier com.serialxproject.shell \
+            --version "$VER" \
+            --install-location / \
+            "dist-mac/serialx-shell-${VER}-macos-${{ matrix.arch }}.pkg"
+
+      - name: Upload macOS Artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-artifacts-${{ matrix.arch }}
+          path: dist-mac/*.pkg
+
+  # ------------------------------------------------------------
+  # JOB 4: CREAZIONE DELLA RELEASE UNICA SU GITHUB
   # ------------------------------------------------------------
   publish-release:
-    needs: [build-linux, build-windows]
+    needs: [build-linux, build-windows, build-macos]
     runs-on: ubuntu-latest
-    # Crea la release solo se siamo scatenati da un tag reale
     if: startsWith(github.ref, 'refs/tags/')
     steps:
-      - name: Download Linux Artifacts
-        uses: actions/download-artifact@v4
+      - name: Download all artifacts
+        uses: actions/download-artifact@v8
         with:
-          name: linux-artifacts
+          pattern: "*-artifacts*"
           path: release-dist
-
-      - name: Download Windows Artifacts
-        uses: actions/download-artifact@v4
-        with:
-          name: windows-artifacts
-          path: release-dist
+          merge-multiple: true
 
       - name: Create GitHub Release and Upload Assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: release-dist/*
         env:

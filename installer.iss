@@ -1,37 +1,48 @@
-#define MyAppName "SerialXShell"
-#define MyAppVersion "1.0.0"
+#define MyAppName "SerialX Shell"
+; La versione arriva dal workflow; questo valore serve solo per le build a mano
+#ifndef MyAppVersion
+  #define MyAppVersion "0.0.0"
+#endif
 #define MyAppPublisher "PredestinatoNew"
 #define MyAppExeName "serialx_shell.exe"
+#define MyAppURL "https://github.com/SerialXProject/serialx-shell"
 
 [Setup]
 AppId={{B30DD781-DF35-4A6D-83EB-2B38168D1FF5}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-DefaultDirName={autopf}\{#MyAppName}
+AppPublisherURL={#MyAppURL}
+AppSupportURL={#MyAppURL}/issues
+DefaultDirName={autopf}\SerialXShell
 DisableProgramGroupPage=yes
+UninstallDisplayIcon={app}\{#MyAppExeName}
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+ChangesAssociations=yes
 OutputDir=windows
-OutputBaseFilename=SerialXShell_Setup
-Compression=lzma
+OutputBaseFilename=serialx-shell-{#MyAppVersion}-windows-x64-setup
+Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "italian"; MessagesFile: "compiler:Languages\Italian.isl"
+
 [Files]
-; Copia l'eseguibile compilato nella cartella di installazione
 Source: "dist\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppName}.ico"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 
 [Registry]
-; 1. Associa l'estensione .serialx alla classe di file SerialX.File
+; Associa .serialx e .serialx_jit allo stesso tipo di file
 Root: HKA; Subkey: "Software\Classes\.serialx"; ValueType: string; ValueName: ""; ValueData: "SerialX.File"; Flags: uninsdeletevalue
-
-; 2. Definisce la descrizione del tipo di file
+Root: HKA; Subkey: "Software\Classes\.serialx_jit"; ValueType: string; ValueName: ""; ValueData: "SerialX.File"; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\SerialX.File"; ValueType: string; ValueName: ""; ValueData: "SerialX Shell Script"; Flags: uninsdeletekey
-
-; 3. Imposta il comando di apertura passandogli il flag "-f" prima del percorso del file (%1)
-Root: HKA; Subkey: "Software\Classes\SerialX.File\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" -f ""%1"""; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SerialX.File\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"
+Root: HKA; Subkey: "Software\Classes\SerialX.File\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" -f ""%1"""
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
