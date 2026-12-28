@@ -103,7 +103,7 @@ jobs:
           path: dist/*
 
   # ------------------------------------------------------------
-  # JOB 2: COMPILAZIONE PER WINDOWS
+  # JOB 2: COMPILAZIONE PER WINDOWS (INSTALLER + PORTABLE)
   # ------------------------------------------------------------
   build-windows:
     runs-on: windows-latest
@@ -125,16 +125,23 @@ jobs:
         run: |
           pyinstaller --onefile --name=serialx_shell src/main.py
 
-      - name: Build Installer with Inno Setup
+      - name: Build Installer and Portable
         run: |
           $ver = if ($env:GITHUB_REF_TYPE -eq "tag") { $env:GITHUB_REF_NAME -replace '^v' } else { "0.0.0" }
           iscc "/DMyAppVersion=$ver" installer.iss
+
+          # L'exe --onefile funziona senza installazione: è la versione portable
+          New-Item -ItemType Directory -Force windows | Out-Null
+          Copy-Item dist/serialx_shell.exe "windows/serialx-shell-$ver-windows-x64-portable.exe"
 
       - name: Upload Windows Artifacts
         uses: actions/upload-artifact@v7
         with:
           name: windows-artifacts
-          path: windows/serialx-shell-*-setup.exe
+          path: |
+            windows/serialx-shell-*-setup.exe
+            windows/serialx-shell-*-portable.exe
+          if-no-files-found: error
 
   # ------------------------------------------------------------
   # JOB 3: COMPILAZIONE PER MACOS (APPLE SILICON & INTEL)
