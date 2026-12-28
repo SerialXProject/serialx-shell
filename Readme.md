@@ -1,62 +1,58 @@
-![SerialX Icon](banner.png)
+<div align="center">
+  <img src="banner.png" alt="SerialX Icon" width="100%">
 
-# SerialX Shell
+  # SerialX Shell
 
-Shell Ufficiale di SerialX con interprete live SerialX_JIT integrato.
+  ![Python](https://img.shields.io/badge/Python-3-3776AB?logo=python&logoColor=white)
+  ![Arduino](https://img.shields.io/badge/Arduino-Serial-00979D?logo=arduino&logoColor=white)
+  ![JIT](https://img.shields.io/badge/SerialX__JIT-Live-blue)
+
+  Shell ufficiale per collegarsi in modo semplice a un dispositivo con **SerialX Host**, con traduzione JIT live ed esecuzione rapida di script `.serialx` e `.serialx_jit`.
+</div>
+
+---
+
+**Documentazione completa:** [SerialX Docs](https://serialxproject.github.io/serialx-docs)
+
+> **Prerequisito:** sul dispositivo di destinazione deve essere attivo un software basato su [SerialX Host](https://github.com/SerialXPorject/serialx-host).
 
 ## Opzioni di Esecuzione
 
-Puoi utilizzare SerialX Shell in due modi, a seconda delle tue necessità:
+Puoi utilizzare **SerialX Shell** in due modi, a seconda delle tue necessità:
 
-### 1. Eseguibile Precompilato (Consigliato per utilizzo standard)
+### 1. Eseguibile Precompilato (Consigliato)
 
-Nelle **Release** della repository è sempre disponibile il file singolo eseguibile, già compilato con PyInstaller. Questa è la scelta più rapida perché non richiede l'installazione o la configurazione di un ambiente Python sul tuo computer.
+Nelle **Release** del repository è disponibile il file singolo eseguibile, compilato con PyInstaller. È la scelta più rapida perché non richiede l'installazione o la configurazione di un ambiente Python sul computer.
 
 ### 2. Esecuzione da Codice Sorgente (Avanzato)
 
-Se cloni il repository, puoi eseguire la Shell direttamente con Python (sia a livello globale che all'interno di un *Virtual Environment* `venv`).
+Se cloni il repository, puoi eseguire la shell direttamente con Python (a livello globale oppure in un *virtual environment* `venv`).
 
-Questa opzione è consigliata se vuoi:
+È consigliata se vuoi:
 
-* Avere un accesso nativo e diretto all'ambiente di esecuzione.
-* Provare il progetto per poi contribuire allo sviluppo.
-* Avere accesso alle ultimissime funzionalità prima dei rilasci ufficiali (nota: le versioni pre-release potrebbero contenere bug).
+- Accesso diretto all'ambiente di esecuzione
+- Provare il progetto e contribuire allo sviluppo
+- Accedere alle funzionalità più recenti prima dei rilasci ufficiali (le pre-release possono contenere bug)
 
 **Requisiti per l'esecuzione da sorgente:**
-Assicurati di aver soddisfatto le dipendenze di sistema installandole tramite `pip`:
 
 ```bash
-pip install pyserial
-pip install pySerialX @ https://github.com/SerialXProject/pySerialX/releases/latest/download/pyserialx-py3-none-any.whl
+pip install "pySerialX[serial]"
 ```
-
----
-
-## Requisiti Generali (Hardware/Firmware)
-
-* **Integrazione Firmware**: Il codice caricato su Arduino deve integrare l'intero sistema SerialX. Per l'implementazione corretta lato scheda, fai riferimento alla repository ufficiale della libreria.
-* **Arduino IDE**: Necessario per compilare e caricare il firmware sulla scheda.
-* **Estensione SerialX**: Installabile per Arduino IDE seguendo le [istruzioni ufficiali](https://www.google.com/search?q=http://pasqualo.local:3000/SerialXProject/arduino-library).
-* **Connessione Seriale**: Un cavo USB per collegare la scheda Arduino al computer.
-
----
 
 ## Utilizzo e Comandi
 
-I comandi utilizzabili all'interno della shell appartengono al **linguaggio SerialX**. Il loro funzionamento dipende dalla modalità in cui hai avviato la console:
+Oltre alla connessione diretta a **SerialX Host**, la shell aggiunge funzioni extra per lavorare più velocemente:
 
-* **Con JIT Live Attivo (Default)**: Puoi digitare i comandi sfruttando tutte le comodità della sintassi dell'interprete JIT integrato.
-* **Con JIT Disabilitato**: La shell si comporterà come un normale Monitor Seriale. Interagendo direttamente con l'interprete `SerialX_JIT` caricato su Arduino, dovrai scrivere i comandi rigorosamente nella loro sintassi nativa.
-
----
+- **Traduzione JIT in shell (default):** puoi scrivere i comandi sfruttando la traduzione JIT integrata nella console.
+- **JIT disabilitato:** la shell funziona come un normale monitor seriale e i comandi devono seguire la sintassi nativa di `SerialX_JIT` presente sul dispositivo.
+- **Script da file (`.serialx` e `.serialx_jit`):** puoi lanciare in modo semplice file di script con comandi da eseguire.
 
 ## Avvio Avanzato tramite Terminale
 
-Se esegui la shell da terminale puoi usare i parametri da riga di comando per evitare la configurazione interattiva.
+Puoi passare i parametri da riga di comando per saltare la configurazione interattiva:
 
-I parametri supportati sono:
-
-* `-port` : Specifica la porta seriale esatta (es. `COM3` su Windows o `/dev/ttyUSB0` su Linux).
-* `-baud` : Imposta il baud rate (il valore di default è `9600`).
-* `-jit`  : Attiva o disattiva il compilatore JIT (default `True`). Passando un valore negativo (`False`, `no`, o `0`), passerai alla modalità Monitor Seriale classico.
-* `-f`    : Specifica il percorso di un file di testo contenente comandi da eseguire. Se il file viene caricato correttamente, l'interprete JIT si abiliterà in automatico.
+- `-port` — Porta seriale (es. `COM3` su Windows, `/dev/ttyUSB0` su Linux) oppure `Net/Tcp` per la comunicazione di rete.
+- `-baud` — Baud rate (default: `9600`). Con `Net/Tcp` indica indirizzo IP e porta di destinazione (es. `xxx.xxx.x.xx:0000`).
+- `-jit` — Attiva o disattiva il compilatore JIT (default: `True`). Valori negativi (`False`, `no`, `0`) attivano la modalità monitor seriale classico.
+- `-f` — Percorso di un file di script con comandi da eseguire: con `.serialx_jit` la traduzione in `SerialX_JIT` viene impostata su `False` in automatico; con `.serialx` viene attivata.

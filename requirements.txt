@@ -1,5 +1,5 @@
 pyserial
-pySerialX @ https://github.com/SerialXProject/pySerialX/releases/download/v1.1.2/pyserialx-1.1.2-py3-none-any.whl
+pySerialX
 
 # For compiling only
 pyInstaller
