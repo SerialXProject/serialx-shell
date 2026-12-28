@@ -3,7 +3,9 @@
 param(
     [string]$port,
     [int]$baud = 9600,
-    [bool]$jit = $true
+    [bool]$jit = $true,
+    [Alias("f")]
+    [string]$filename
 )
 
 # Imposta la directory di lavoro sulla cartella in cui risiede lo script
@@ -40,6 +42,11 @@ if ($baud) {
 if ($jit) {
     $argsList += "-jit"
     $argsList += ($jit ? "true" : "false")
+}
+
+if ($filename) {
+    $argsList += "-f"
+    $argsList += $filename
 }
 
 # Determina il percorso dello script principale usando Join-Path
