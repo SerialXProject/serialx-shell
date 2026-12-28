@@ -3,6 +3,7 @@ import argparse
 from pySerialX.serialx_communication import SerialXCommunication
 from pySerialX.version import __version__
 
+__shell_version__ = "1.0.1"
 
 def get_args():
     parser = argparse.ArgumentParser(description="Console Arduino")
@@ -13,7 +14,7 @@ def get_args():
     return parser.parse_args()
 
 
-print("SERIALX SHELL")
+print(f"SERIALX SHELL v{__shell_version__}")
 print(f"PySerialX v{__version__}")
 
 args = get_args()
